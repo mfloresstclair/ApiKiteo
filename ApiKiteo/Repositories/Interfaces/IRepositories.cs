@@ -321,8 +321,11 @@ public interface ILiberacionRepository
     /// confirmar=false simula.
     /// Ejecuta: Kit_vin_wk_renombrar
     /// </summary>
+    /// MF 27/11/2026 (0033): semana (1-53) cambia tambien el numero de semana;
+    /// null = como antes.
     Task<IEnumerable<dynamic>> WkRenombrarAsync(
         string wkname, string username, bool confirmar,
+        int? semana = null,
         CancellationToken ct = default);
 
     /// <summary>

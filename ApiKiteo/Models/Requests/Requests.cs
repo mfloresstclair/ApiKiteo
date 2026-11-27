@@ -193,7 +193,13 @@ public sealed record CorteIngresarRequest(
 public sealed record WkRenombrarRequest(
     [Required] string Wkname,
     [Required] string Username,
-    bool Confirmar = false
+    bool Confirmar = false,
+    // MF 27/11/2026 (0033) - numero de semana nuevo (1-53). El cambio de anio
+    // (1/1/2027 en viernes) nombra wk1/wk2 lo que Scheduling necesita como
+    // wk52/wk1. Este SI lo escribe Scheduling: es un dato de negocio (su
+    // calendario), no derivado. El conteo de camiones lo sigue calculando el SP.
+    // null = como antes: solo se corrige el conteo.
+    int? Semana = null
 );
 
 /// <summary>

@@ -106,12 +106,18 @@ public sealed class LiberacionRepository : ILiberacionRepository
     /// <inheritdoc/>
     public async Task<IEnumerable<dynamic>> WkRenombrarAsync(
         string wkname, string username, bool confirmar,
+        int? semana = null,
         CancellationToken ct = default)
     {
         using var conn = _db.CreateConnection();
+        // MF 27/11/2026 (0033) - @semana solo se manda cuando viene: asi esta
+        // API funciona tambien contra el SP de antes del 258 (que no la tiene).
+        object parametros = semana is null
+            ? new { wkname, usuario = username, confirmar }
+            : new { wkname, usuario = username, confirmar, semana };
         return await conn.QueryAsync(
             _sp.WkRenombrar,
-            new { wkname, usuario = username, confirmar },
+            parametros,
             commandType: System.Data.CommandType.StoredProcedure,
             commandTimeout: 30);
     }

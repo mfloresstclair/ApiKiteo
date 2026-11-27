@@ -753,7 +753,11 @@ public sealed record WkRenombrarResponse(
     string Mensaje,
     string? Wkname,
     string? NombreNuevo,
-    string? Detalle
+    string? Detalle,
+    // MF 27/11/2026 (0033) - semanas de la misma carga, con los mismos camiones
+    // y el mismo numero de semana (ZA <-> ZC/ZD, BodyT3/EPT3/IPT3), separadas
+    // por coma. BOSS pregunta si se renombran tambien. null si no hay.
+    string? Hermanas = null
 );
 
 /// <summary>

@@ -351,11 +351,17 @@ public sealed class LiberacionService : ILiberacionService
         try
         {
             _logger.LogInformation(
-                "Wk renombrar | wkname={W} usuario={U} confirmar={C}",
-                request.Wkname, request.Username, request.Confirmar);
+                "Wk renombrar | wkname={W} usuario={U} confirmar={C} semana={S}",
+                request.Wkname, request.Username, request.Confirmar, request.Semana);
+
+            // MF 27/11/2026 (0033) - semana fuera de 1..53: se rechaza aqui con el
+            // mismo code que daria el SP, sin ir a la base.
+            if (request.Semana is < 1 or > 53)
+                return ServiceResult<WkRenombrarResponse>.Fail(
+                    400, "La semana debe ser un numero del 1 al 53.", "PARAM_INVALIDO");
 
             var rows = await _repo.WkRenombrarAsync(
-                request.Wkname, request.Username, request.Confirmar, ct);
+                request.Wkname, request.Username, request.Confirmar, request.Semana, ct);
 
             var primera = rows
                 .Select(r => (IDictionary<string, object?>)r)
@@ -387,7 +393,8 @@ public sealed class LiberacionService : ILiberacionService
                     Mensaje: mensaje,
                     Wkname: primera.GetStr("wkname"),
                     NombreNuevo: primera.GetStr("nombre_nuevo"),
-                    Detalle: detalle));
+                    Detalle: detalle,
+                    Hermanas: primera.GetStr("hermanas")));   // MF 27/11/2026 (0033)
         }
         catch (Exception ex)
         {
