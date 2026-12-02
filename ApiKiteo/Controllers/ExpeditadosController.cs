@@ -40,8 +40,10 @@ public sealed class ExpeditadosController : KiteoBaseController
     /// </summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    // OJO: esto corre el detector completo (solo_reportar=1, no escribe). Si el
-    // front lo llama seguido, vale separar un endpoint que solo lea la tabla.
+    // MF 02/12/2026 (0045) — ya no corre el detector: lee la tabla directo (ver
+    // ExpeditadosRepository.DetectarAsync). Antes:
+    //   OJO: esto corre el detector completo (solo_reportar=1, no escribe). Si el
+    //   front lo llama seguido, vale separar un endpoint que solo lea la tabla.
     public async Task<IActionResult> Listar(CancellationToken ct)
         => FromResult(await _service.DetectarAsync(soloReportar: true, ct));
 
