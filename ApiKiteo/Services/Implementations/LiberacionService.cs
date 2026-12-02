@@ -636,6 +636,104 @@ public sealed class LiberacionService : ILiberacionService
         }
     }
 
+    // ── POST /api/liberacion/wk/liberar-piso · MF 02/12/2026 (0037) ──
+
+    public async Task<ServiceResult<WkPisoResponse>> WkLiberarPisoAsync(
+            WkLiberarPisoRequest request, CancellationToken ct = default)
+    {
+        try
+        {
+            _logger.LogInformation(
+                "Wk liberar piso | wkname={W} usuario={U} confirmar={C} forzar={F} motivo={M}",
+                request.Wkname, request.Username, request.Confirmar, request.Forzar, request.Motivo);
+
+            var rows = await _repo.WkLiberarPisoAsync(
+                request.Wkname, request.Username, request.Confirmar,
+                request.Forzar, request.Motivo, ct);
+
+            return LeerRespuestaPiso(rows);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error WkLiberarPiso wkname={W}", request.Wkname);
+            return ServiceResult<WkPisoResponse>.Fail(
+                500, "Error interno.", ErrorCodes.Kiteo500);
+        }
+    }
+
+    // ── POST /api/liberacion/wk/retirar-piso · MF 02/12/2026 (0037) ──
+
+    public async Task<ServiceResult<WkPisoResponse>> WkRetirarPisoAsync(
+            WkRetirarPisoRequest request, CancellationToken ct = default)
+    {
+        try
+        {
+            _logger.LogInformation(
+                "Wk retirar piso | wkname={W} usuario={U} confirmar={C} motivo={M}",
+                request.Wkname, request.Username, request.Confirmar, request.Motivo);
+
+            var rows = await _repo.WkRetirarPisoAsync(
+                request.Wkname, request.Username, request.Confirmar, request.Motivo, ct);
+
+            return LeerRespuestaPiso(rows);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error WkRetirarPiso wkname={W}", request.Wkname);
+            return ServiceResult<WkPisoResponse>.Fail(
+                500, "Error interno.", ErrorCodes.Kiteo500);
+        }
+    }
+
+    /// <summary>
+    /// MF 02/12/2026 (0037) — los dos SPs regresan las mismas columnas en todas
+    /// sus ramas. Falla cerrado: sin filas o sin http_status es 500, nunca un
+    /// "liberada" inventado aqui (el error B6 de AprobarSemana: un falso OK
+    /// aqui seria que el piso crea que tiene una semana que no tiene).
+    /// </summary>
+    private static ServiceResult<WkPisoResponse> LeerRespuestaPiso(IEnumerable<dynamic> rows)
+    {
+        var primera = rows
+            .Select(r => (IDictionary<string, object?>)r)
+            .FirstOrDefault();
+
+        if (primera is null)
+            return ServiceResult<WkPisoResponse>.Fail(
+                500, "El SP no devolvió respuesta.", ErrorCodes.Kiteo500);
+
+        var httpStatus = primera.GetInt("http_status") ?? 500;
+        var code = primera.GetStr("code") ?? "ERROR";
+        var mensaje = primera.GetStr("message") ?? string.Empty;
+        var detalle = primera.GetStr("detalle");
+        var hermanas = primera.GetStr("hermanas");
+
+        if (httpStatus != 200)
+        {
+            // Lo que explica el rechazo (los arneses que faltan, los grupos
+            // mezclados, los escaneos) va pegado al mensaje para no perderlo.
+            // El front decide por el codigo si ofrece forzar con motivo.
+            var texto = mensaje;
+            if (!string.IsNullOrWhiteSpace(detalle)) texto += "  ·  " + detalle;
+            return ServiceResult<WkPisoResponse>.Fail(httpStatus, texto, code);
+        }
+
+        return ServiceResult<WkPisoResponse>.Ok(
+            new WkPisoResponse(
+                Ok: true,
+                Code: code,
+                Mensaje: mensaje,
+                Wkname: primera.GetStr("wkname"),
+                EstatusNuevo: primera.GetStr("estatus_nuevo"),
+                Detalle: detalle,
+                Hermanas: hermanas,
+                Faltantes: primera.GetInt("faltantes") ?? 0,
+                GruposMezclados: primera.GetInt("grupos_mezclados") ?? 0,
+                // Convert.ToBoolean y no GetInt: es bit de verdad (mismo caso
+                // que requiere_confirmacion_fuerte de la papelera).
+                RequiereMotivo: Convert.ToBoolean(
+                    primera.GetValueOrDefault("requiere_motivo") ?? false)));
+    }
+
     // ── GET /api/liberacion/wk/camiones ────────────────────────────
 
     public async Task<ServiceResult<WkCamionesResponse>> WkCamionesAsync(

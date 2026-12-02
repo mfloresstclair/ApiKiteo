@@ -370,6 +370,23 @@ public interface ILiberacionRepository
         string wkname, CancellationToken ct = default);
 
     /// <summary>
+    /// MF 02/12/2026 (0037) — APROBADA -> LiberadaAPiso, con guards de macro
+    /// vacia, grupo mezclado y completitud. confirmar=false simula.
+    /// Ejecuta: Kit_vin_wk_liberar_piso
+    /// </summary>
+    Task<IEnumerable<dynamic>> WkLiberarPisoAsync(
+        string wkname, string username, bool confirmar, bool forzar, string? motivo,
+        CancellationToken ct = default);
+
+    /// <summary>
+    /// MF 02/12/2026 (0037) — LiberadaAPiso -> APROBADA, solo sin escaneos.
+    /// Ejecuta: Kit_vin_wk_retirar_piso
+    /// </summary>
+    Task<IEnumerable<dynamic>> WkRetirarPisoAsync(
+        string wkname, string username, bool confirmar, string? motivo,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Quien y cuando cargo DevTest (job semanal y microservicio).
     /// Ejecuta: Kit_vin_ultima_carga
     /// </summary>

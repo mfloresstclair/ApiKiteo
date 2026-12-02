@@ -43,6 +43,8 @@ public sealed class SemanasController : KiteoBaseController
     ///   2 = solo APROBADA (aprobadas, listas para CrearDb)
     ///   3 = solo creadas en DBMacro (creado_por IS NOT NULL, últimas 4 semanas)
     ///   4 = solo PendienteCorte (esperando aprobación de Corte)
+    ///   5 = por liberar a piso: APROBADA con macro (MF 02/12/2026, 0037)
+    ///   6 = en piso: LiberadaAPiso, con escaneos y si se puede retirar (0037)
     /// </summary>
     [HttpGet("semanas_pendientes")]
     [ProducesResponseType(StatusCodes.Status200OK)]
@@ -51,10 +53,11 @@ public sealed class SemanasController : KiteoBaseController
         [FromQuery] byte filtro = 0,
         CancellationToken ct = default)
     {
-        if (filtro > 4)
+        if (filtro > 6)   // MF 02/12/2026 (0037): antes > 4
             return BadRequest(ErrorResponse.Create(
                 "El parámetro 'filtro' acepta: 0 (todos), 1 (Pendiente), " +
-                "2 (APROBADA), 3 (creadas en DBMacro), 4 (PendienteCorte).",
+                "2 (APROBADA), 3 (creadas en DBMacro), 4 (PendienteCorte), " +
+                "5 (por liberar a piso), 6 (en piso).",
                 ErrorCodes.Kiteo400));
 
         var result = await _service.GetSemanasPendientesAsync(filtro, ct);

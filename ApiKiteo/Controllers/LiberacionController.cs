@@ -333,6 +333,71 @@ public sealed class LiberacionController : KiteoBaseController
     }
 
     /// <summary>
+    /// Libera una semana a piso: APROBADA (con macro) -> LiberadaAPiso.
+    /// MF 02/12/2026 (0037), compuerta 2. Desde ese momento el piso la ve.
+    ///
+    /// confirmar=false simula (y ya corre los guards, asi que dice si falta
+    /// algo). MACRO_INCOMPLETA y GRUPO_MEZCLADO (409) se pueden forzar con
+    /// forzar=true + motivo. Codigos: SIMULACION, OK, YA_LIBERADA (200);
+    /// PARAM_INVALIDO, MOTIVO_REQUERIDO (400); NO_EXISTE (404);
+    /// ESTADO_INVALIDO, SIN_MACRO, GRUPO_MEZCLADO, MACRO_INCOMPLETA,
+    /// CAMBIO_CONCURRENTE (409).
+    /// </summary>
+    [HttpPost("wk/liberar-piso")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> WkLiberarPiso(
+        [FromBody] WkLiberarPisoRequest request,
+        CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        if (string.IsNullOrWhiteSpace(request.Wkname))
+            return BadRequest(ErrorResponse.Create(
+                "El campo 'wkname' es requerido.", ErrorCodes.Kiteo400));
+
+        if (string.IsNullOrWhiteSpace(request.Username))
+            return BadRequest(ErrorResponse.Create(
+                "El campo 'username' es requerido.", ErrorCodes.Kiteo400));
+
+        if (request.Forzar && string.IsNullOrWhiteSpace(request.Motivo))
+            return BadRequest(ErrorResponse.Create(
+                "Para forzar la liberación hay que escribir el motivo.", ErrorCodes.Kiteo400));
+
+        return FromResult(await _service.WkLiberarPisoAsync(request, ct));
+    }
+
+    /// <summary>
+    /// Retira una semana de piso: LiberadaAPiso -> APROBADA. MF 02/12/2026
+    /// (0037). Solo si no tiene un solo escaneo (YA_ESCANEADA 409).
+    /// Codigos: SIMULACION, OK, NO_LIBERADA (200); PARAM_INVALIDO (400);
+    /// NO_EXISTE (404); ESTADO_INVALIDO, YA_ESCANEADA, CAMBIO_CONCURRENTE (409).
+    /// </summary>
+    [HttpPost("wk/retirar-piso")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> WkRetirarPiso(
+        [FromBody] WkRetirarPisoRequest request,
+        CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        if (string.IsNullOrWhiteSpace(request.Wkname))
+            return BadRequest(ErrorResponse.Create(
+                "El campo 'wkname' es requerido.", ErrorCodes.Kiteo400));
+
+        if (string.IsNullOrWhiteSpace(request.Username))
+            return BadRequest(ErrorResponse.Create(
+                "El campo 'username' es requerido.", ErrorCodes.Kiteo400));
+
+        return FromResult(await _service.WkRetirarPisoAsync(request, ct));
+    }
+
+    /// <summary>
     /// Camiones y masters de la ultima carga de una semana: de donde escoge
     /// la pantalla de mover. Semana inexistente → lista vacia.
     /// </summary>

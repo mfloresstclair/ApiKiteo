@@ -215,6 +215,14 @@ public interface ILiberacionService
     Task<ServiceResult<WkCamionesResponse>> WkCamionesAsync(
         string wkname, CancellationToken ct = default);
 
+    /// <summary>POST /api/liberacion/wk/liberar-piso — compuerta 2 (MF 02/12/2026, 0037).</summary>
+    Task<ServiceResult<WkPisoResponse>> WkLiberarPisoAsync(
+        WkLiberarPisoRequest request, CancellationToken ct = default);
+
+    /// <summary>POST /api/liberacion/wk/retirar-piso — compuerta 2 (MF 02/12/2026, 0037).</summary>
+    Task<ServiceResult<WkPisoResponse>> WkRetirarPisoAsync(
+        WkRetirarPisoRequest request, CancellationToken ct = default);
+
     /// <summary>GET /api/liberacion/ultima-carga — el aviso de Pre-Corte.</summary>
     Task<ServiceResult<UltimaCargaResponse>> UltimaCargaAsync(CancellationToken ct = default);
 

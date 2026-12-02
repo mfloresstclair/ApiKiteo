@@ -73,6 +73,13 @@ public sealed class StoredProceduresOptions
     public string UltimaCarga { get; init; } = string.Empty;  // Kit_vin_ultima_carga (script 228)
     public string BuscarVin { get; init; } = string.Empty;  // Kit_vin_buscar_vin (script 230)
 
+    // ── MF 02/12/2026 · compuerta 2 (scripts 268/269, parche 0037) ──────
+    // Objetos NUEVOS, igual que los de la compuerta 1. Como todos, el nombre
+    // va en appsettings (seccion StoredProcedures): agregar las dos llaves al
+    // del servidor SIN reemplazar el archivo (trae la conexion).
+    public string WkLiberarPiso { get; init; } = string.Empty;  // Kit_vin_wk_liberar_piso (script 268)
+    public string WkRetirarPiso { get; init; } = string.Empty;  // Kit_vin_wk_retirar_piso (script 268)
+
     public string Scheduling { get; init; } = string.Empty;
 
     // ── Descaneo ──────────────────────────────────────────────────────────────────

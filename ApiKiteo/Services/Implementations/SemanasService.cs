@@ -105,7 +105,12 @@ public sealed class SemanasService : ISemanasService
                                     => p.ToString("yyyy-MM-dd"),
                         string s when !string.IsNullOrWhiteSpace(s) => s.Trim(),
                         _ => null
-                    }
+                    },
+                    // MF 02/12/2026 (0037) — filtros 5 y 6; en los demas no vienen y quedan null
+                    LoteId = d.GetInt("lote_id"),
+                    Vins = d.GetInt("vins"),
+                    Escaneados = d.GetInt("escaneados"),
+                    PuedeRetirar = d.GetInt("puede_retirar") is int pr ? pr == 1 : null
                 })
                 .ToList();
 

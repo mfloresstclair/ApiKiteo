@@ -267,6 +267,36 @@ public sealed record WkMoverRequest(
     bool IncluirHermanas = false,
     bool Confirmar = false
 );
+
+/// <summary>
+/// POST /api/liberacion/wk/liberar-piso — MF 02/12/2026 (0037), compuerta 2.
+///
+/// APROBADA (con macro) -> LiberadaAPiso: desde ese momento el piso la ve en
+/// su combo. Confirmar=false simula. Si a la macro le faltan arneses o algun
+/// grupo pide material de mas de un kit, el SP contesta 409 MACRO_INCOMPLETA /
+/// GRUPO_MEZCLADO; para liberarla de todos modos se manda Forzar=true con el
+/// Motivo, que queda en la bitacora (decision de la junta del 11/11).
+/// </summary>
+public sealed record WkLiberarPisoRequest(
+    [Required] string Wkname,
+    [Required] string Username,
+    bool Confirmar = false,
+    bool Forzar = false,
+    string? Motivo = null
+);
+
+/// <summary>
+/// POST /api/liberacion/wk/retirar-piso — MF 02/12/2026 (0037), compuerta 2.
+///
+/// LiberadaAPiso -> APROBADA (vuelve a "por liberar"), solo si la semana no
+/// tiene un solo escaneo. Confirmar=false simula.
+/// </summary>
+public sealed record WkRetirarPisoRequest(
+    [Required] string Wkname,
+    [Required] string Username,
+    bool Confirmar = false,
+    string? Motivo = null
+);
 /// <summary>
 /// POST /api/liberacion/crear
 /// Si sobreescribir=false y hay lote activo → SP devuelve 400 DUPLICADA.

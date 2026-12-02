@@ -47,6 +47,13 @@ public sealed record SemanaPendienteItem
     /// seleccionaba, así que nunca subía. Requiere el ALTER del SP.
     /// </summary>
     public string? FechaCorte { get; init; }
+
+    // MF 02/12/2026 (0037) — solo los filtros 5 (por liberar) y 6 (en piso)
+    // de Kit_vin_wk_pend las traen; en los filtros 0-4 salen null.
+    public int? LoteId { get; init; }
+    public int? Vins { get; init; }
+    public int? Escaneados { get; init; }
+    public bool? PuedeRetirar { get; init; }   // filtro 6: 1 = sin un solo escaneo
 }
 
 // ─── Empleados ────────────────────────────────────────────────────────────────
@@ -826,6 +833,29 @@ public sealed record WkMoverResponse(
     string? WknameDestino,
     string? Hermanas,
     string? Detalle
+);
+
+/// <summary>
+/// POST /api/liberacion/wk/liberar-piso y /wk/retirar-piso — MF 02/12/2026 (0037).
+///
+/// Code (200): SIMULACION, OK, YA_LIBERADA (liberar), NO_LIBERADA (retirar).
+/// Las negativas llegan como error con su codigo: PARAM_INVALIDO,
+/// MOTIVO_REQUERIDO (400); NO_EXISTE (404); ESTADO_INVALIDO, SIN_MACRO,
+/// GRUPO_MEZCLADO, MACRO_INCOMPLETA, YA_ESCANEADA, CAMBIO_CONCURRENTE (409).
+/// MACRO_INCOMPLETA y GRUPO_MEZCLADO se pueden forzar con motivo.
+/// Hermanas: semanas del mismo lote que siguen sin liberar.
+/// </summary>
+public sealed record WkPisoResponse(
+    bool Ok,
+    string Code,
+    string Mensaje,
+    string? Wkname,
+    string? EstatusNuevo,
+    string? Detalle,
+    string? Hermanas,
+    int Faltantes,
+    int GruposMezclados,
+    bool RequiereMotivo
 );
 
 /// <summary>Un master de una semana: GET /api/liberacion/wk/camiones.</summary>

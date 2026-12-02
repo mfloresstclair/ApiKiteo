@@ -194,6 +194,45 @@ public sealed class LiberacionRepository : ILiberacionRepository
     }
 
     /// <inheritdoc/>
+    public async Task<IEnumerable<dynamic>> WkLiberarPisoAsync(
+        string wkname, string username, bool confirmar, bool forzar, string? motivo,
+        CancellationToken ct = default)
+    {
+        // MF 02/12/2026 (0037) — nombre vacio = falta la llave en el appsettings
+        // del servidor. Se dice asi y no como un error de Dapper.
+        if (string.IsNullOrWhiteSpace(_sp.WkLiberarPiso))
+            throw new InvalidOperationException(
+                "Falta StoredProcedures:WkLiberarPiso en appsettings.json (Kit_vin_wk_liberar_piso).");
+
+        using var conn = _db.CreateConnection();
+        // 180 y no 30: el guard de completitud pregunta a SytelineOut arnes por
+        // arnes (mismo criterio que el bloque 5b2 del merge).
+        return await conn.QueryAsync(
+            _sp.WkLiberarPiso,
+            new { wkname, usuario = username, confirmar, forzar, motivo },
+            commandType: System.Data.CommandType.StoredProcedure,
+            commandTimeout: 180);
+    }
+
+    /// <inheritdoc/>
+    public async Task<IEnumerable<dynamic>> WkRetirarPisoAsync(
+        string wkname, string username, bool confirmar, string? motivo,
+        CancellationToken ct = default)
+    {
+        // MF 02/12/2026 (0037)
+        if (string.IsNullOrWhiteSpace(_sp.WkRetirarPiso))
+            throw new InvalidOperationException(
+                "Falta StoredProcedures:WkRetirarPiso en appsettings.json (Kit_vin_wk_retirar_piso).");
+
+        using var conn = _db.CreateConnection();
+        return await conn.QueryAsync(
+            _sp.WkRetirarPiso,
+            new { wkname, usuario = username, confirmar, motivo },
+            commandType: System.Data.CommandType.StoredProcedure,
+            commandTimeout: 30);
+    }
+
+    /// <inheritdoc/>
     public async Task<IEnumerable<dynamic>> UltimaCargaAsync(CancellationToken ct = default)
     {
         using var conn = _db.CreateConnection();
