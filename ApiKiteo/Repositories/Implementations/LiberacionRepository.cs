@@ -233,6 +233,33 @@ public sealed class LiberacionRepository : ILiberacionRepository
     }
 
     /// <inheritdoc/>
+    public async Task<IReadOnlyList<IReadOnlyList<dynamic>>> WkMergeAsync(
+        string wkBase, string wkMerge, string username, string? wknameFinal, bool confirmar,
+        CancellationToken ct = default)
+    {
+        // MF 02/12/2026 (0039)
+        if (string.IsNullOrWhiteSpace(_sp.WkMerge))
+            throw new InvalidOperationException(
+                "Falta StoredProcedures:WkMerge en appsettings.json (Kit_vin_wk_merge).");
+
+        using var conn = _db.CreateConnection();
+        // 300: el merge regenera las dos mitades con crea_db (30-45 s medido el
+        // 2/12 en las wk52 de BB) y el guard de completitud consulta SytelineOut.
+        // QueryMultiple y no Query: crea_db puede dejar result sets antes del
+        // del merge, y Query solo lee el primero.
+        using var multi = await conn.QueryMultipleAsync(
+            _sp.WkMerge,
+            new { wkBase, wkMerge, usuario = username, wknameFinal, confirmar },
+            commandType: System.Data.CommandType.StoredProcedure,
+            commandTimeout: 300);
+
+        var grids = new List<IReadOnlyList<dynamic>>();
+        while (!multi.IsConsumed)
+            grids.Add((await multi.ReadAsync()).ToList());
+        return grids;
+    }
+
+    /// <inheritdoc/>
     public async Task<IEnumerable<dynamic>> UltimaCargaAsync(CancellationToken ct = default)
     {
         using var conn = _db.CreateConnection();

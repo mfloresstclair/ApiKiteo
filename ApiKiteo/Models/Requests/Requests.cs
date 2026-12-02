@@ -297,6 +297,25 @@ public sealed record WkRetirarPisoRequest(
     bool Confirmar = false,
     string? Motivo = null
 );
+
+/// <summary>
+/// POST /api/liberacion/wk/merge — MF 02/12/2026 (0039), ventana pre-piso.
+///
+/// Junta dos semanas que YA tienen macro y siguen en Por liberar (Juntar de
+/// Pre-Corte es /wk/premerge). Kit_vin_wk_merge regenera cada mitad con su
+/// corte, renumera grupos por firma y revierte todo si falta material
+/// (MERGE_INCOMPLETO). WkBase decide la semana del nombre final.
+/// WknameFinal = null deja el nombre de la base; el front manda el sugerido
+/// por la simulacion. Confirmar=false simula (siempre explicito: el default
+/// del SP es 1).
+/// </summary>
+public sealed record WkMergeRequest(
+    [Required] string WkBase,
+    [Required] string WkMerge,
+    [Required] string Username,
+    string? WknameFinal = null,
+    bool Confirmar = false
+);
 /// <summary>
 /// POST /api/liberacion/crear
 /// Si sobreescribir=false y hay lote activo → SP devuelve 400 DUPLICADA.

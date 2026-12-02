@@ -79,6 +79,7 @@ public sealed class StoredProceduresOptions
     // del servidor SIN reemplazar el archivo (trae la conexion).
     public string WkLiberarPiso { get; init; } = string.Empty;  // Kit_vin_wk_liberar_piso (script 268)
     public string WkRetirarPiso { get; init; } = string.Empty;  // Kit_vin_wk_retirar_piso (script 268)
+    public string WkMerge { get; init; } = string.Empty;  // Kit_vin_wk_merge (Juntar en Por liberar, 0039)
 
     public string Scheduling { get; init; } = string.Empty;
 

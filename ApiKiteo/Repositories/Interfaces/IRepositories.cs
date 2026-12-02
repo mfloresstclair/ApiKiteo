@@ -387,6 +387,17 @@ public interface ILiberacionRepository
         CancellationToken ct = default);
 
     /// <summary>
+    /// MF 02/12/2026 (0039) — junta dos semanas con macro (Por liberar).
+    /// Regresa TODOS los result sets: el merge llama a crea_db, que puede
+    /// emitir los suyos antes, y en MERGE_INCOMPLETO el merge agrega un
+    /// segundo con los arneses que faltan.
+    /// Ejecuta: Kit_vin_wk_merge
+    /// </summary>
+    Task<IReadOnlyList<IReadOnlyList<dynamic>>> WkMergeAsync(
+        string wkBase, string wkMerge, string username, string? wknameFinal, bool confirmar,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Quien y cuando cargo DevTest (job semanal y microservicio).
     /// Ejecuta: Kit_vin_ultima_carga
     /// </summary>

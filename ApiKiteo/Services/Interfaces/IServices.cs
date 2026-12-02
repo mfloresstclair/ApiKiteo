@@ -223,6 +223,10 @@ public interface ILiberacionService
     Task<ServiceResult<WkPisoResponse>> WkRetirarPisoAsync(
         WkRetirarPisoRequest request, CancellationToken ct = default);
 
+    /// <summary>POST /api/liberacion/wk/merge — Juntar en Por liberar (MF 02/12/2026, 0039).</summary>
+    Task<ServiceResult<WkMergeResponse>> WkMergeAsync(
+        WkMergeRequest request, CancellationToken ct = default);
+
     /// <summary>GET /api/liberacion/ultima-carga — el aviso de Pre-Corte.</summary>
     Task<ServiceResult<UltimaCargaResponse>> UltimaCargaAsync(CancellationToken ct = default);
 

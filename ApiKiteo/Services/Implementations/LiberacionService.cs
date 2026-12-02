@@ -685,6 +685,91 @@ public sealed class LiberacionService : ILiberacionService
         }
     }
 
+    // ── POST /api/liberacion/wk/merge · MF 02/12/2026 (0039) ─────────
+
+    public async Task<ServiceResult<WkMergeResponse>> WkMergeAsync(
+            WkMergeRequest request, CancellationToken ct = default)
+    {
+        try
+        {
+            _logger.LogInformation(
+                "Wk merge | base={B} merge={M} final={F} usuario={U} confirmar={C}",
+                request.WkBase, request.WkMerge, request.WknameFinal, request.Username, request.Confirmar);
+
+            var grids = await _repo.WkMergeAsync(
+                request.WkBase, request.WkMerge, request.Username,
+                string.IsNullOrWhiteSpace(request.WknameFinal) ? null : request.WknameFinal.Trim(),
+                request.Confirmar, ct);
+
+            // La respuesta del merge es el PRIMER result set que trae http_status.
+            // Lo de antes (si hay) es de crea_db; lo de despues, en
+            // MERGE_INCOMPLETO, es la lista de arneses que faltan.
+            int iEstado = -1;
+            for (int i = 0; i < grids.Count; i++)
+            {
+                var f = grids[i].Select(r => (IDictionary<string, object?>)r).FirstOrDefault();
+                if (f is not null && f.GetInt("http_status") is not null) { iEstado = i; break; }
+            }
+
+            if (iEstado < 0)
+                return ServiceResult<WkMergeResponse>.Fail(
+                    500, "El SP no devolvió respuesta.", ErrorCodes.Kiteo500);
+
+            var primera = (IDictionary<string, object?>)grids[iEstado][0];
+            var httpStatus = primera.GetInt("http_status") ?? 500;
+            var code = primera.GetStr("code") ?? "ERROR";
+            var mensaje = primera.GetStr("message") ?? string.Empty;
+            var detalle = primera.GetStr("detalle");
+
+            if (httpStatus != 200)
+            {
+                var texto = mensaje;
+                if (!string.IsNullOrWhiteSpace(detalle)) texto += "  ·  " + detalle;
+
+                // MERGE_INCOMPLETO: el siguiente result set dice que arneses
+                // faltan y en cuantos camiones. Sin esto Scheduling veria "se
+                // revirtio" sin saber que buscar.
+                if (code == "MERGE_INCOMPLETO" && iEstado + 1 < grids.Count)
+                {
+                    var faltan = grids[iEstado + 1]
+                        .Select(r => (IDictionary<string, object?>)r)
+                        .Take(30)
+                        .Select(d => $"{d.GetStr("arnes_faltante")} ({d.GetStr("semana_que_perdio")}, {d.GetInt("camiones_afectados") ?? 0} camiones)")
+                        .ToList();
+                    if (faltan.Count > 0) texto += "  ·  faltan: " + string.Join(", ", faltan);
+                }
+                return ServiceResult<WkMergeResponse>.Fail(httpStatus, texto, code);
+            }
+
+            string? wkFinal;
+            if (code == "SIMULACION")
+                wkFinal = primera.GetStr("wkname_final_sugerido");
+            else
+            {
+                wkFinal = primera.GetStr("wkFinal");
+                detalle = $"{primera.GetInt("total_vins") ?? 0} VINs · {primera.GetInt("total_camiones") ?? 0} camiones · "
+                        + $"{primera.GetInt("grupos") ?? 0} grupos · {primera.GetInt("filas_de_base") ?? 0} + "
+                        + $"{primera.GetInt("filas_de_merge") ?? 0} renglones · {primera.GetInt("vines_renombradas") ?? 0} Vines renombradas";
+            }
+
+            return ServiceResult<WkMergeResponse>.Ok(
+                new WkMergeResponse(
+                    Ok: true,
+                    Code: code,
+                    Mensaje: mensaje,
+                    WkBase: primera.GetStr("wkBase") ?? request.WkBase,
+                    WkMerge: primera.GetStr("wkMerge") ?? request.WkMerge,
+                    WknameFinal: wkFinal,
+                    Detalle: detalle));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error WkMerge base={B} merge={M}", request.WkBase, request.WkMerge);
+            return ServiceResult<WkMergeResponse>.Fail(
+                500, "Error interno.", ErrorCodes.Kiteo500);
+        }
+    }
+
     /// <summary>
     /// MF 02/12/2026 (0037) — los dos SPs regresan las mismas columnas en todas
     /// sus ramas. Falla cerrado: sin filas o sin http_status es 500, nunca un

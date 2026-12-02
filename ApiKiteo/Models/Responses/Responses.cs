@@ -858,6 +858,26 @@ public sealed record WkPisoResponse(
     bool RequiereMotivo
 );
 
+/// <summary>
+/// POST /api/liberacion/wk/merge — MF 02/12/2026 (0039).
+///
+/// Code (200): SIMULACION (WknameFinal = el sugerido), OK (WknameFinal = el
+/// que quedo). Negativas como error con su codigo: PARAM_INVALIDO (400),
+/// NOT_FOUND (404), TIPO_DISTINTO, NOMBRE_OCUPADO, YA_ESCANEADA, YA_LIBERADA,
+/// SEMANA_CAMBIADA_TRAS_CORTE (409); BASE_NO_GENERO, MERGE_NO_GENERO,
+/// MERGE_INCOMPLETO (con los arneses que faltan en el mensaje), GRUPO_MEZCLADO,
+/// ERROR (500).
+/// </summary>
+public sealed record WkMergeResponse(
+    bool Ok,
+    string Code,
+    string Mensaje,
+    string? WkBase,
+    string? WkMerge,
+    string? WknameFinal,
+    string? Detalle
+);
+
 /// <summary>Un master de una semana: GET /api/liberacion/wk/camiones.</summary>
 public sealed record WkCamionItem
 {

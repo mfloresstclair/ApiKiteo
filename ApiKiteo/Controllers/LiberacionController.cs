@@ -398,6 +398,39 @@ public sealed class LiberacionController : KiteoBaseController
     }
 
     /// <summary>
+    /// Junta dos semanas que ya tienen macro y siguen en Por liberar (MF
+    /// 02/12/2026, 0039). Kit_vin_wk_merge: regenera cada mitad con su corte,
+    /// renumera grupos por firma, renombra Vines y revierte todo si falta
+    /// material. confirmar=false simula y regresa el nombre final sugerido.
+    /// Tarda 30-45 s al confirmar.
+    /// </summary>
+    [HttpPost("wk/merge")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> WkMerge(
+        [FromBody] WkMergeRequest request,
+        CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        if (string.IsNullOrWhiteSpace(request.WkBase) || string.IsNullOrWhiteSpace(request.WkMerge))
+            return BadRequest(ErrorResponse.Create(
+                "Los campos 'wkBase' y 'wkMerge' son requeridos.", ErrorCodes.Kiteo400));
+
+        if (string.Equals(request.WkBase.Trim(), request.WkMerge.Trim(), StringComparison.OrdinalIgnoreCase))
+            return BadRequest(ErrorResponse.Create(
+                "'wkBase' y 'wkMerge' no pueden ser la misma semana.", ErrorCodes.Kiteo400));
+
+        if (string.IsNullOrWhiteSpace(request.Username))
+            return BadRequest(ErrorResponse.Create(
+                "El campo 'username' es requerido.", ErrorCodes.Kiteo400));
+
+        return FromResult(await _service.WkMergeAsync(request, ct));
+    }
+
+    /// <summary>
     /// Camiones y masters de la ultima carga de una semana: de donde escoge
     /// la pantalla de mover. Semana inexistente → lista vacia.
     /// </summary>
