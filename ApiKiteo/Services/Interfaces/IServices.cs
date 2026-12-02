@@ -227,6 +227,10 @@ public interface ILiberacionService
     Task<ServiceResult<WkMergeResponse>> WkMergeAsync(
         WkMergeRequest request, CancellationToken ct = default);
 
+    /// <summary>POST /api/liberacion/wk/mover-macro — Mover en Por liberar (MF 02/12/2026, 0041).</summary>
+    Task<ServiceResult<WkMoverResponse>> WkMoverMacroAsync(
+        WkMoverRequest request, CancellationToken ct = default);
+
     /// <summary>GET /api/liberacion/ultima-carga — el aviso de Pre-Corte.</summary>
     Task<ServiceResult<UltimaCargaResponse>> UltimaCargaAsync(CancellationToken ct = default);
 

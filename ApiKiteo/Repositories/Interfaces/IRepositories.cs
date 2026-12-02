@@ -398,6 +398,16 @@ public interface ILiberacionRepository
         CancellationToken ct = default);
 
     /// <summary>
+    /// MF 02/12/2026 (0041) — pasa camiones o masters entre semanas que YA
+    /// tienen macro y siguen en Por liberar. Sin hermanas (se mueven aparte).
+    /// Ejecuta: Kit_vin_wk_mover_macro
+    /// </summary>
+    Task<IEnumerable<dynamic>> WkMoverMacroAsync(
+        string origen, string ids, string username, string? destino,
+        string? semanaNueva, bool porCamion, bool confirmar,
+        CancellationToken ct = default);
+
+    /// <summary>
     /// Quien y cuando cargo DevTest (job semanal y microservicio).
     /// Ejecuta: Kit_vin_ultima_carga
     /// </summary>

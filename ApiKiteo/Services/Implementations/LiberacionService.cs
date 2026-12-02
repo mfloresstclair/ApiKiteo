@@ -685,6 +685,72 @@ public sealed class LiberacionService : ILiberacionService
         }
     }
 
+    // ── POST /api/liberacion/wk/mover-macro · MF 02/12/2026 (0041) ──
+
+    /// <summary>
+    /// Igual que WkMoverAsync (mismo request, misma respuesta: asi el BOSS usa
+    /// el mismo dialogo de Pre-Corte) pero contra Kit_vin_wk_mover_macro.
+    /// IncluirHermanas no aplica: con macro las hermanas se mueven aparte, y el
+    /// SP las reporta como "NO se puede mover junto".
+    /// </summary>
+    public async Task<ServiceResult<WkMoverResponse>> WkMoverMacroAsync(
+            WkMoverRequest request, CancellationToken ct = default)
+    {
+        try
+        {
+            var ids = string.Join(",", (request.Ids ?? Array.Empty<string>())
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .Distinct());
+
+            _logger.LogInformation(
+                "Wk mover-macro | origen={O} destino={D} nueva={N} porCamion={P} ids={I} usuario={U} confirmar={C}",
+                request.Origen, request.Destino, request.SemanaNueva, request.PorCamion,
+                ids, request.Username, request.Confirmar);
+
+            var rows = await _repo.WkMoverMacroAsync(
+                request.Origen, ids, request.Username, request.Destino, request.SemanaNueva,
+                request.PorCamion, request.Confirmar, ct);
+
+            var primera = rows
+                .Select(r => (IDictionary<string, object?>)r)
+                .FirstOrDefault();
+
+            if (primera is null)
+                return ServiceResult<WkMoverResponse>.Fail(
+                    500, "El SP no devolvió respuesta.", ErrorCodes.Kiteo500);
+
+            var httpStatus = primera.GetInt("http_status") ?? 500;
+            var code = primera.GetStr("code") ?? "ERROR";
+            var mensaje = primera.GetStr("message") ?? string.Empty;
+            var hermanas = primera.GetStr("hermanas");
+            var detalle = primera.GetStr("detalle");
+
+            if (httpStatus != 200)
+            {
+                var texto = mensaje;
+                if (!string.IsNullOrWhiteSpace(detalle)) texto += "  ·  " + detalle;
+                return ServiceResult<WkMoverResponse>.Fail(httpStatus, texto, code);
+            }
+
+            return ServiceResult<WkMoverResponse>.Ok(
+                new WkMoverResponse(
+                    Ok: true,
+                    Code: code,
+                    Mensaje: mensaje,
+                    WknameOrigen: primera.GetStr("wkname_origen"),
+                    WknameDestino: primera.GetStr("wkname_destino"),
+                    Hermanas: hermanas,
+                    Detalle: detalle));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error WkMoverMacro origen={O}", request.Origen);
+            return ServiceResult<WkMoverResponse>.Fail(
+                500, "Error interno.", ErrorCodes.Kiteo500);
+        }
+    }
+
     // ── POST /api/liberacion/wk/merge · MF 02/12/2026 (0039) ─────────
 
     public async Task<ServiceResult<WkMergeResponse>> WkMergeAsync(

@@ -260,6 +260,31 @@ public sealed class LiberacionRepository : ILiberacionRepository
     }
 
     /// <inheritdoc/>
+    public async Task<IEnumerable<dynamic>> WkMoverMacroAsync(
+        string origen, string ids, string username, string? destino,
+        string? semanaNueva, bool porCamion, bool confirmar,
+        CancellationToken ct = default)
+    {
+        // MF 02/12/2026 (0041)
+        if (string.IsNullOrWhiteSpace(_sp.WkMoverMacro))
+            throw new InvalidOperationException(
+                "Falta StoredProcedures:WkMoverMacro en appsettings.json (Kit_vin_wk_mover_macro).");
+
+        using var conn = _db.CreateConnection();
+        // 180: al confirmar renumera grupos y locaciones de las dos semanas y
+        // revisa completitud con Kit_vin_wk_liberar_piso (~11 s por semana).
+        return await conn.QueryAsync(
+            _sp.WkMoverMacro,
+            new
+            {
+                origen, ids, usuario = username, destino,
+                semana_nueva = semanaNueva, por_camion = porCamion, confirmar
+            },
+            commandType: System.Data.CommandType.StoredProcedure,
+            commandTimeout: 180);
+    }
+
+    /// <inheritdoc/>
     public async Task<IEnumerable<dynamic>> UltimaCargaAsync(CancellationToken ct = default)
     {
         using var conn = _db.CreateConnection();

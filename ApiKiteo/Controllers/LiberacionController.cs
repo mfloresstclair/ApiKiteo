@@ -431,6 +431,47 @@ public sealed class LiberacionController : KiteoBaseController
     }
 
     /// <summary>
+    /// Mover camiones o masters entre semanas que ya tienen macro y siguen en
+    /// Por liberar (MF 02/12/2026, 0041). Mismo request que /wk/mover; las
+    /// filas de macro pasan tal cual y se recalculan grupos por firma y
+    /// locaciones en las dos. IncluirHermanas no aplica (se mueven aparte).
+    /// Codigos: SIMULACION, OK (200); PARAM_INVALIDO (400); NO_EXISTE (404);
+    /// YA_LIBERADA, FUERA_DE_VENTANA, SIN_MACRO, YA_ESCANEADA,
+    /// SEMANA_CAMBIADA_TRAS_CORTE, NOMBRE_RARO, TIPO_DISTINTO, NO_ENCONTRADO,
+    /// TODA_LA_SEMANA, YA_EN_DESTINO, NOMBRE_OCUPADO (409); VINS_DISTINTOS,
+    /// MOVER_INCOMPLETO, ERROR (500).
+    /// </summary>
+    [HttpPost("wk/mover-macro")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> WkMoverMacro(
+        [FromBody] WkMoverRequest request,
+        CancellationToken ct)
+    {
+        if (!ModelState.IsValid) return BadRequest(ModelState);
+
+        if (string.IsNullOrWhiteSpace(request.Origen))
+            return BadRequest(ErrorResponse.Create(
+                "El campo 'origen' es requerido.", ErrorCodes.Kiteo400));
+
+        if (string.IsNullOrWhiteSpace(request.Username))
+            return BadRequest(ErrorResponse.Create(
+                "El campo 'username' es requerido.", ErrorCodes.Kiteo400));
+
+        if (request.Ids is null || !request.Ids.Any(s => !string.IsNullOrWhiteSpace(s)))
+            return BadRequest(ErrorResponse.Create(
+                "Hay que escoger al menos un camion o master ('ids').", ErrorCodes.Kiteo400));
+
+        if (string.IsNullOrWhiteSpace(request.Destino) == string.IsNullOrWhiteSpace(request.SemanaNueva))
+            return BadRequest(ErrorResponse.Create(
+                "Va 'destino' (semana existente) o 'semanaNueva' (wkNN), uno de los dos.", ErrorCodes.Kiteo400));
+
+        return FromResult(await _service.WkMoverMacroAsync(request, ct));
+    }
+
+    /// <summary>
     /// Camiones y masters de la ultima carga de una semana: de donde escoge
     /// la pantalla de mover. Semana inexistente → lista vacia.
     /// </summary>
