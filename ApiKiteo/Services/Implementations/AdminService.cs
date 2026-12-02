@@ -217,6 +217,22 @@ public sealed class AdminService : IAdminService
             var metadataList = metadataRows.Select(r => (IDictionary<string, object?>)r).ToList();
             var registrosList = registrosRows.Select(r => (IDictionary<string, object?>)r).ToList();
 
+            // MF 02/12/2026 (0044) — crea_db avisa que NO genero con un SELECT
+            // ("ABORTADO: ...", "ERROR: ..."), no con un error de SQL, y aqui ese
+            // renglon se contaba como registro: la API decia OK y el BOSS
+            // "creada", sin macro. Paso con wk50_1_ZA y wk50_1_ZC/ZD (2/12,
+            // BLOQUE 2d: expeditados sin resolver). Ahora decide la base: si
+            // despues de correr no hay macro con ese nombre, no se creo, y se
+            // regresa el aviso del SP tal cual para que Scheduling sepa que hacer.
+            var wknameCreado = wknamerename ?? wkname;
+            if (!await _repo.WkNameExistsInMacroAsync(wknameCreado, ct))
+            {
+                var aviso = AvisoDeCreaDb(metadataList, registrosList);
+                _logger.LogWarning(
+                    "CrearDb sin macro | wkname={Wk} | {Aviso}", wknameCreado, aviso);
+                return ServiceResult<CrearDbResponse>.Fail(409, aviso, ErrorCodes.Admin409);
+            }
+
             if (metadataList.Count == 0)
                 return ServiceResult<CrearDbResponse>.Fail(
                     500, "El SP no devolvió respuesta de metadata.", ErrorCodes.Kiteo500);
@@ -284,6 +300,41 @@ public sealed class AdminService : IAdminService
             return ServiceResult<CrearDbResponse>.Fail(
                 500, "Error interno al crear la semana. Contacta a soporte.", ErrorCodes.Kiteo500);
         }
+    }
+
+    /// <summary>
+    /// MF 02/12/2026 (0044) — el aviso con el que crea_db explica por que no
+    /// genero: la columna "mensaje", o un texto que empiece con ABORTADO /
+    /// ERROR, en cualquiera de los result sets. Si trae una lista de VINs (el
+    /// BLOQUE 2d enseña los expeditados), se agregan al final.
+    /// </summary>
+    private static string AvisoDeCreaDb(params List<IDictionary<string, object?>>[] grids)
+    {
+        string? aviso = null;
+        var vins = new List<string>();
+        foreach (var grid in grids)
+            foreach (var row in grid)
+                foreach (var kv in row)
+                {
+                    var texto = kv.Value?.ToString();
+                    if (string.IsNullOrWhiteSpace(texto)) continue;
+
+                    if (aviso is null
+                        && (kv.Key.Equals("mensaje", StringComparison.OrdinalIgnoreCase)
+                            || texto.StartsWith("ABORTADO", StringComparison.OrdinalIgnoreCase)
+                            || texto.StartsWith("ERROR", StringComparison.OrdinalIgnoreCase)))
+                        aviso = texto;
+                    else if (kv.Key.Equals("vin", StringComparison.OrdinalIgnoreCase)
+                             && vins.Count < 20
+                             && !vins.Contains(texto, StringComparer.OrdinalIgnoreCase))
+                        vins.Add(texto);
+                }
+
+        aviso ??= "kit_vin_crea_db termino sin generar la macro y sin decir por que. "
+                + "Avisa a sistemas con el nombre de la semana.";
+        if (vins.Count > 0)
+            aviso += " VINs: " + string.Join(", ", vins) + ".";
+        return aviso;
     }
 
     public async Task<ServiceResult<WkPreviewVinsResponse>> GetPreviewVinsAsync(

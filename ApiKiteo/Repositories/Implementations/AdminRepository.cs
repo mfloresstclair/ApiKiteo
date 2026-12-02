@@ -104,7 +104,13 @@ public sealed class AdminRepository : IAdminRepository
             commandTimeout: 300);
 
         var metadata = (await multi.ReadAsync<dynamic>()).ToList();
-        var registros = (await multi.ReadAsync<dynamic>()).ToList();
+        // MF 02/12/2026 (0044) — si crea_db sale en un guard ANTES de la metadata
+        // (bloques 2, 2b, 2c, 3) regresa UN solo result set, y leer el segundo
+        // tronaba: 500 "Error interno" en vez del aviso del SP. Antes:
+        //   var registros = (await multi.ReadAsync<dynamic>()).ToList();
+        var registros = multi.IsConsumed
+            ? new List<dynamic>()
+            : (await multi.ReadAsync<dynamic>()).ToList();
 
         return (metadata, registros);
     }
