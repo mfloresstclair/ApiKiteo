@@ -10,13 +10,17 @@ public sealed class ExpeditadosService : IExpeditadosService
 {
     private readonly IExpeditadosRepository _repo;
     private readonly ILogger<ExpeditadosService> _logger;
+    // MF 03/12/2026 (0046) — para generar la macro de la _EXP al moverla (ver MoverAsync).
+    private readonly IAdminService _admin;
 
     public ExpeditadosService(
         IExpeditadosRepository repo,
-        ILogger<ExpeditadosService> logger)
+        ILogger<ExpeditadosService> logger,
+        IAdminService admin)
     {
         _repo = repo;
         _logger = logger;
+        _admin = admin;
     }
 
     // ── GET /api/expeditados  |  POST /api/expeditados/detectar ──────────────
@@ -116,6 +120,35 @@ public sealed class ExpeditadosService : IExpeditadosService
 
             _logger.LogInformation(
                 "Expeditados movidos a {Destino} | {N} vins", destino, vins.Count);
+
+            // MF 03/12/2026 (0046) — si la semana origen ya paso por lote + corte,
+            // Kit_vin_expeditados_mover V2 (script 281) crea la _EXP APROBADA con
+            // el lote y la fechacorte de su origen y regresa generar = 1: aqui se
+            // genera su macro con el MISMO camino de "Crear en BD" (sus guards y
+            // su aviso, 0044). Si no genera, el movimiento NO se deshace: la _EXP
+            // queda APROBADA en Semanas -> Pendientes y se reintenta con Crear en
+            // BD; el mensaje dice por que. Pedido de Misael, 03/12 (wk50_1_*).
+            var generar = Convert.ToBoolean(primera.GetValueOrDefault("generar") ?? false);
+            if (generar && !string.IsNullOrWhiteSpace(destino))
+            {
+                var crea = await _admin.CrearDbAsync(
+                    new CrearDbRequest(destino, null, request.Username), ct);
+
+                if (crea.IsSuccess && crea.Value is not null)
+                {
+                    mensaje += $" Macro generada: {crea.Value.TotalVins} VIN(s), {crea.Value.TotalLineas} renglones.";
+                    _logger.LogInformation(
+                        "Expeditados {Destino}: macro generada al mover | lineas={L}", destino, crea.Value.TotalLineas);
+                }
+                else
+                {
+                    mensaje = $"Se movieron {vins.Count} VIN(s) a {destino} (APROBADA, con el corte de su origen), "
+                            + $"pero la macro NO se genero: {crea.Mensaje} "
+                            + "Reintentar con Crear en BD en Semanas -> Pendientes.";
+                    _logger.LogWarning(
+                        "Expeditados {Destino}: movidos, crea_db no genero | {Msg}", destino, crea.Mensaje);
+                }
+            }
 
             return ServiceResult<ExpeditadosMoverResponse>.Ok(
                 new ExpeditadosMoverResponse(true, mensaje, destino, vins));
