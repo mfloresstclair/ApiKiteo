@@ -81,7 +81,17 @@ public sealed class WksRepository : IWksRepository
     public async Task RefreshStatusCacheAsync(
         string wkname, CancellationToken ct = default)
     {
-        var partes = wkname.Split('_');
+        // MF 04/12/2026 (0048) — el TIPO se deriva de la BASE (sin _RE<n> / _EXP<n>),
+        // igual que la copia de AdminRepository desde el 31/8 (A4 de
+        // ANALISIS_flujo_3_proyectos). Esta copia es la que de verdad corre
+        // (escaneo, descaneo, Crear en BD, /wks/cache/refresh) y se habia quedado
+        // con el Split crudo: wk50_1_ZC/ZD_EXP2 daba tipos ["ZC", "ZD_EXP2"], el
+        // filtro vinDesc LIKE 'BodyCVZD_EXP2%' no empataba con nada y la estacion
+        // marcaba ZD 0% / TOTAL 37.98% (04/12). Las queries y la fila del cache
+        // siguen con el wkname COMPLETO: la _EXP es su propia semana. Antes:
+        //   var partes = wkname.Split('_');
+        var wknameBase = WknameParser.Base(wkname);
+        var partes = wknameBase.Split('_');
         if (partes.Length < 3) return;
 
         var wk = partes[0];
@@ -92,6 +102,14 @@ public sealed class WksRepository : IWksRepository
         var tipos = typeRaw.Split('/');
 
         using var conn = _db.CreateConnection();
+
+        // MF 04/12/2026 (0048) — los renglones que dejo el parseo viejo (tipo
+        // "ZD_EXP2", "ZA_EXP1"...) se quedarian para siempre con 0%: se borran los
+        // de esta semana cuyo tipo ya no es uno de los que se van a escribir.
+        var tiposValidos = tipos.Select(t => t.Trim()).ToArray();
+        await conn.ExecuteAsync(
+            "DELETE FROM dbo.Kit_vin_wks_status_cache WHERE wkname = @wkname AND tipo NOT IN @tiposValidos",
+            new { wkname, tiposValidos });
 
         foreach (var tipo in tipos)
         {
