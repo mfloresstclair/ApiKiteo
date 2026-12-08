@@ -199,7 +199,11 @@ public sealed record WkRenombrarRequest(
     // wk52/wk1. Este SI lo escribe Scheduling: es un dato de negocio (su
     // calendario), no derivado. El conteo de camiones lo sigue calculando el SP.
     // null = como antes: solo se corrige el conteo.
-    int? Semana = null
+    int? Semana = null,
+    // MF 08/12/2026 (0049) - "Marcar como expeditado" (Renombrar de Pre-Corte):
+    // el SP (283) le agrega _EXP<n> al nombre. Caso wk53_1_SP: Scheduling
+    // escribia semana 0 para decir expeditado.
+    bool Expeditado = false
 );
 
 /// <summary>

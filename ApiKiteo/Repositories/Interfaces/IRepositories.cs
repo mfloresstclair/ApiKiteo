@@ -323,10 +323,12 @@ public interface ILiberacionRepository
     /// </summary>
     /// MF 27/11/2026 (0033): semana (1-53) cambia tambien el numero de semana;
     /// null = como antes.
+    /// MF 08/12/2026 (0049): expeditado = true agrega _EXP&lt;n&gt; al nombre (SP 283).
     Task<IEnumerable<dynamic>> WkRenombrarAsync(
         string wkname, string username, bool confirmar,
         int? semana = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        bool expeditado = false);
 
     /// <summary>
     /// Manda una semana a la papelera (estatus IGNORADA) o la restaura.

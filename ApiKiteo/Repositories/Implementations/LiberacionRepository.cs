@@ -107,14 +107,20 @@ public sealed class LiberacionRepository : ILiberacionRepository
     public async Task<IEnumerable<dynamic>> WkRenombrarAsync(
         string wkname, string username, bool confirmar,
         int? semana = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool expeditado = false)
     {
         using var conn = _db.CreateConnection();
         // MF 27/11/2026 (0033) - @semana solo se manda cuando viene: asi esta
         // API funciona tambien contra el SP de antes del 258 (que no la tiene).
-        object parametros = semana is null
-            ? new { wkname, usuario = username, confirmar }
-            : new { wkname, usuario = username, confirmar, semana };
+        // MF 08/12/2026 (0049) - igual @expeditado: solo cuando es true, para no
+        // romper contra el SP de antes del 283. Antes:
+        //   object parametros = semana is null
+        //       ? new { wkname, usuario = username, confirmar }
+        //       : new { wkname, usuario = username, confirmar, semana };
+        var parametros = new DynamicParameters(new { wkname, usuario = username, confirmar });
+        if (semana is not null) parametros.Add("semana", semana);
+        if (expeditado) parametros.Add("expeditado", true);
         return await conn.QueryAsync(
             _sp.WkRenombrar,
             parametros,
