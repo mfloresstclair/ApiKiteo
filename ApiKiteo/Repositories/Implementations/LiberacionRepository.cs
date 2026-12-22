@@ -96,11 +96,57 @@ public sealed class LiberacionRepository : ILiberacionRepository
         CancellationToken ct = default)
     {
         using var conn = _db.CreateConnection();
-        return await conn.QueryAsync(
+        // MF 22/12/2026 (0053) — el SP solo registra lo que SI guarda
+        // (IngresoCorte); cuando rechaza (400/409: SEMANA_NO_COINCIDE,
+        // SEMANA_EN_PAPELERA, CORTE_NO_ES_DEL_LOTE...) no quedaba rastro y Corte
+        // solo lo veia en rojo en lblStatus. Ahora queda en la bitacora. Antes:
+        //   return await conn.QueryAsync(...);
+        var rows = (await conn.QueryAsync(
             _sp.CorteIngresar,                              // ← _sp.CorteIngresar
             new { lote_id = loteId, wkname, semana, anio, username },
             commandType: System.Data.CommandType.StoredProcedure,
-            commandTimeout: 30);
+            commandTimeout: 30)).ToList();
+
+        var primera = rows.Select(r => (IDictionary<string, object?>)r).FirstOrDefault();
+        if (primera is not null)
+        {
+            primera.TryGetValue("http_status", out var st);
+            var status = st is null ? 500 : Convert.ToInt32(st);
+            if (status != 200)
+            {
+                primera.TryGetValue("code", out var code);
+                primera.TryGetValue("message", out var message);
+                await BitacoraAsync("Kit_vin_corte_ingresar", "CORTE_RECHAZADO", username, wkname,
+                    $"lote {loteId} | {wkname} | semana {semana}/{anio} | {status} {code} | {message}");
+            }
+        }
+        return rows;
+    }
+
+    /// <summary>
+    /// MF 22/12/2026 (0053) — anota en Boss_transactions (Kit_bitacora_registrar,
+    /// script 304). Conexion propia, y la bitacora nunca tumba al que llama.
+    /// </summary>
+    // MF 22/12/2026 (0053) — nombre fijo A PROPOSITO, no en StoredProcedures:
+    // asi no hay que tocar el appsettings del servidor para que funcione.
+    private const string BitacoraSp = "dbo.Kit_bitacora_registrar";   // script 304
+
+    private async Task BitacoraAsync(string tabla, string transaccion, string? usuario,
+        string? valor, string? comentario)
+    {
+        try
+        {
+            using var conn = _db.CreateConnection();
+            await conn.ExecuteAsync(
+                BitacoraSp,
+                new { tabla, transaccion, usuario, valor, comentario },
+                commandType: CommandType.StoredProcedure,
+                commandTimeout: 15);
+        }
+        catch
+        {
+            /* la bitacora nunca tumba al que llama */
+        }
     }
 
     /// <inheritdoc/>

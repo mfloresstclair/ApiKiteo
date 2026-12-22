@@ -103,16 +103,82 @@ public sealed class AdminRepository : IAdminRepository
             commandType: System.Data.CommandType.StoredProcedure,
             commandTimeout: 300);
 
-        var metadata = (await multi.ReadAsync<dynamic>()).ToList();
-        // MF 02/12/2026 (0044) — si crea_db sale en un guard ANTES de la metadata
-        // (bloques 2, 2b, 2c, 3) regresa UN solo result set, y leer el segundo
-        // tronaba: 500 "Error interno" en vez del aviso del SP. Antes:
-        //   var registros = (await multi.ReadAsync<dynamic>()).ToList();
-        var registros = multi.IsConsumed
-            ? new List<dynamic>()
-            : (await multi.ReadAsync<dynamic>()).ToList();
+        // MF 22/12/2026 (0053) — se leen TODOS los result sets. Antes se leian
+        // solo los dos primeros (metadata y registros), pero crea_db puede mandar
+        // avisos antes y despues: en wk4_1_ZA (22/12) salio ADVERTENCIA (BLOQUE 5)
+        // -> metadata -> "ERROR: no se encontraron VINs", y el ERROR, en el
+        // tercero, nunca se leyo: el BOSS dijo "termino sin generar la macro y sin
+        // decir por que". Ahora:
+        //   Registros = el result set de la macro (trae item_descripcion);
+        //   Metadata  = todo lo demas, con el de la metadata (wknamedata) primero,
+        //               asi metadataList[0] sigue siendo la metadata y el aviso del
+        //               service ve todos los renglones.
+        // Antes (0044):
+        //   var metadata = (await multi.ReadAsync<dynamic>()).ToList();
+        //   var registros = multi.IsConsumed
+        //       ? new List<dynamic>()
+        //       : (await multi.ReadAsync<dynamic>()).ToList();
+        var grids = new List<List<dynamic>>();
+        while (!multi.IsConsumed)
+            grids.Add((await multi.ReadAsync<dynamic>()).ToList());
+
+        static bool Tiene(List<dynamic> g, string col) =>
+            g.Count > 0 && ((IDictionary<string, object?>)g[0]).ContainsKey(col);
+
+        var registros = grids.LastOrDefault(g => Tiene(g, "item_descripcion")) ?? new List<dynamic>();
+        var metadata = grids
+            .Where(g => !ReferenceEquals(g, registros))
+            .OrderByDescending(g => Tiene(g, "wknamedata"))     // estable: la metadata primero
+            .SelectMany(g => g)
+            .ToList();
+
+        // Sin el result set de la macro, crea_db no genero: queda en la bitacora
+        // con el motivo que dio (el primer 'mensaje', o el primer ERROR/ABORTADO).
+        if (registros.Count == 0)
+        {
+            string? motivo = null;
+            foreach (var row in metadata)
+                foreach (var kv in (IDictionary<string, object?>)row)
+                {
+                    var texto = kv.Value?.ToString();
+                    if (motivo is null && !string.IsNullOrWhiteSpace(texto)
+                        && (kv.Key.Equals("mensaje", StringComparison.OrdinalIgnoreCase)
+                            || texto.StartsWith("ERROR", StringComparison.OrdinalIgnoreCase)
+                            || texto.StartsWith("ABORTADO", StringComparison.OrdinalIgnoreCase)))
+                        motivo = texto;
+                }
+            await BitacoraAsync("kit_vin_crea_db", "CREA_DB_SIN_MACRO", usuario,
+                wknamerename ?? wkname,
+                $"Crear en BD de {wkname} no genero macro. {motivo ?? "crea_db no dio motivo."}");
+        }
 
         return (metadata, registros);
+    }
+
+    /// <summary>
+    /// MF 22/12/2026 (0053) — anota en Boss_transactions (Kit_bitacora_registrar,
+    /// script 304). Conexion propia, y la bitacora nunca tumba al que llama.
+    /// </summary>
+    // MF 22/12/2026 (0053) — nombre fijo A PROPOSITO, no en StoredProcedures:
+    // asi no hay que tocar el appsettings del servidor para que funcione.
+    private const string BitacoraSp = "dbo.Kit_bitacora_registrar";   // script 304
+
+    private async Task BitacoraAsync(string tabla, string transaccion, string? usuario,
+        string? valor, string? comentario)
+    {
+        try
+        {
+            using var conn = _db.CreateConnection();
+            await conn.ExecuteAsync(
+                BitacoraSp,
+                new { tabla, transaccion, usuario, valor, comentario },
+                commandType: System.Data.CommandType.StoredProcedure,
+                commandTimeout: 15);
+        }
+        catch
+        {
+            /* la bitacora nunca tumba al que llama */
+        }
     }
     /// <inheritdoc/>
     public async Task<IEnumerable<dynamic>> GetPreviewVinsAsync(
